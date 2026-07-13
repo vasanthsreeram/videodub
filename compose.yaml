@@ -13,18 +13,16 @@ services:
       - DEEPSEEK_MODEL=${DEEPSEEK_MODEL:-deepseek-chat}
       - QWEN_ASR_MODEL=${QWEN_ASR_MODEL:-Qwen/Qwen3-ASR-0.6B}
       - QWEN_TTS_MODEL=${QWEN_TTS_MODEL:-Qwen/Qwen3-TTS-12Hz-1.7B-Base}
-      - LATENTSYNC_STEPS=${LATENTSYNC_STEPS:-20}
-      - LATENTSYNC_GUIDANCE=${LATENTSYNC_GUIDANCE:-1.5}
       - QWEN_TTS_MAX_NEW_TOKENS=${QWEN_TTS_MAX_NEW_TOKENS:-2048}
       - QWEN_TTS_X_VECTOR_ONLY=${QWEN_TTS_X_VECTOR_ONLY:-1}
+      - VAS_VOICE_REFERENCE=${VAS_VOICE_REFERENCE:-/app/videodub/assets/vas_reference.wav}
+      - ALLOW_CPU_TTS=${ALLOW_CPU_TTS:-0}
+      - GRADIO_SHARE=${GRADIO_SHARE:-0}
       - NVIDIA_VISIBLE_DEVICES=all
     volumes:
-      # Persistent model cache (avoid re-downloading)
       - videodub_cache:/app/cache
-      # LatentSync checkpoints (can be pre-populated)
-      - videodub_ckpts:/app/LatentSync/checkpoints
-      # Output runs directory
       - ./runs:/app/runs
+      - ./assets:/app/videodub/assets:ro
     deploy:
       resources:
         reservations:
@@ -37,4 +35,3 @@ services:
 
 volumes:
   videodub_cache:
-  videodub_ckpts:

@@ -1,7 +1,9 @@
-gradio>=5.24.0
-openai>=1.0.0
-qwen-asr
-qwen-tts
-soundfile
-numpy
+fastapi>=0.115
+uvicorn[standard]>=0.30
+jinja2>=3.1
+python-multipart>=0.0.9
+aiofiles>=24.1
 python-dotenv
+soundfile
+# Optional future ASR / translation helpers; TTS/dubbing output must remain Higgs-only.
+openai>=1.0.0

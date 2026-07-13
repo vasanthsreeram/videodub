@@ -1,192 +1,69 @@
-# Video Dubbing Pipeline
+# Vas Voice Studio
 
-Single-container GPU-powered video dubbing with voice cloning and lip sync.
+FastAPI + custom HTML voice tool for Vas.
 
-**Pipeline**: Upload video → ASR transcription → Translation → Voice-cloned TTS → Lip-sync video
+## Stack
 
-**Models used**:
-- [Qwen3-ASR-0.6B](https://huggingface.co/Qwen/Qwen3-ASR-0.6B) - Speech recognition
-- [Qwen3-TTS-12Hz-1.7B-Base](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base) - Voice-cloned text-to-speech
-- [DeepSeek](https://api.deepseek.com) - Translation API
-- [LatentSync](https://github.com/bytedance/LatentSync) - Lip-sync video generation
+- Backend: FastAPI / Uvicorn
+- Frontend: custom HTML/CSS/JS with CDN Tailwind + Alpine
+- Port: `6386`
+- Host target: `hcserver` at `/Users/hcserver/Projects/videodub`
+- TTS / voice generation: **Higgs Audio v3 via MLX only**
+- Model: `bosonai/higgs-audio-v3-tts-4b`
+- Active Vas reference on hcserver: `/Users/hcserver/Projects/mlx-audio-higgs-test/vas_reference_new.wav`
 
-## Requirements
+Gradio is no longer the live stack.
 
-- NVIDIA GPU with 24GB+ VRAM (A6000, A100, L40, etc.)
-- Docker with NVIDIA Container Toolkit
-- DeepSeek API key for translation
-
-## Quick Start
-
-1. **Set your API key**:
-   ```bash
-   export DEEPSEEK_API_KEY=your_api_key_here
-   ```
-
-2. **Build and run**:
-   ```bash
-   docker compose up --build
-   ```
-
-3. **Open Gradio UI**: http://localhost:7860
-
-4. **Upload a video**, select target language, click "Dub video"
-
-## Environment Variables
-
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `DEEPSEEK_API_KEY` | (required) | DeepSeek API key for translation |
-| `DEEPSEEK_BASE_URL` | `https://api.deepseek.com/v1` | DeepSeek API base URL |
-| `DEEPSEEK_MODEL` | `deepseek-chat` | DeepSeek model name |
-| `QWEN_ASR_MODEL` | `Qwen/Qwen3-ASR-0.6B` | HuggingFace ASR model |
-| `QWEN_TTS_MODEL` | `Qwen/Qwen3-TTS-12Hz-1.7B-Base` | HuggingFace TTS model |
-| `LATENTSYNC_STEPS` | `20` | LatentSync inference steps (lower = faster) |
-| `LATENTSYNC_GUIDANCE` | `1.5` | LatentSync guidance scale |
-| `QWEN_TTS_MAX_NEW_TOKENS` | `2048` | Max tokens for TTS generation |
-| `QWEN_TTS_X_VECTOR_ONLY` | `1` | Use x-vector-only voice cloning (prevents reference text leakage) |
-| `ATEMPO_WARN_THRESHOLD` | `1.20` | Log warning if TTS duration exceeds this ratio of source duration |
-| `ATEMPO_MAX_THRESHOLD` | `1.50` | Log critical warning if TTS duration exceeds this ratio |
-
-## Supported Languages
-
-**TTS-supported** (full voice clone): Chinese, English, Japanese, Korean, German, French, Russian, Portuguese, Spanish, Italian
-
-**ASR-supported** (transcription): All above plus Hindi, Malay, Indonesian, Thai, Vietnamese
-
-## Volume Mounts
-
-The compose file mounts:
-- `videodub_cache` - HuggingFace model cache (persisted)
-- `videodub_ckpts` - LatentSync checkpoints (persisted)
-- `./runs` - Output runs directory (local)
-
-First run will download models (~10GB total). Subsequent runs use cached models.
-
-## Build Only
+## Run
 
 ```bash
-docker build -t videodub:latest .
+cd /Users/hcserver/Projects/videodub
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python -r requirements.txt
+.venv/bin/python -m uvicorn app.fastapi_app:app --host 0.0.0.0 --port 6386
 ```
 
-## Run Manually
+Open `http://localhost:6386` or `dub.lintware.com` when the proxy points to hcserver:6386.
 
-```bash
-docker run --gpus all -p 7860:7860 \
-  -e DEEPSEEK_API_KEY=your_key \
-  -v videodub_cache:/app/cache \
-  -v videodub_ckpts:/app/LatentSync/checkpoints \
-  -v $(pwd)/runs:/app/runs \
-  --shm-size=8g \
-  videodub:latest
-```
+## Tabs
 
-## Architecture
+### Speech Studio
 
-```
-┌─────────────────────────────────────────────────────────┐
-│                    Docker Container                      │
-│  ┌─────────────────────────────────────────────────────┐│
-│  │ qwen-dub env (Python 3.12)                          ││
-│  │  ├─ Gradio UI (port 7860)                           ││
-│  │  ├─ Qwen3-ASR (transcription)                       ││
-│  │  ├─ Qwen3-TTS (voice clone synthesis)               ││
-│  │  └─ DeepSeek API (translation)                      ││
-│  └─────────────────────────────────────────────────────┘│
-│  ┌─────────────────────────────────────────────────────┐│
-│  │ latentsync env (Python 3.10)                        ││
-│  │  └─ LatentSync (lip-sync video generation)          ││
-│  └─────────────────────────────────────────────────────┘│
-│  ┌─────────────────────────────────────────────────────┐│
-│  │ Volumes                                              ││
-│  │  ├─ /app/cache (HuggingFace models)                 ││
-│  │  ├─ /app/LatentSync/checkpoints (LatentSync weights)││
-│  │  └─ /app/runs (job outputs)                         ││
-│  └─────────────────────────────────────────────────────┘│
-└─────────────────────────────────────────────────────────┘
-```
+- Script editor
+- Higgs v3 tag editor
+- Presets:
+  - `A anchor neutral t0.55` — current best identity anchor
+  - `V8 full preset` — comparison only
+  - `Identity mild t0.8`
+- A/B/C candidate generation
+- Generated outputs saved under `runs/speech-studio/<jobid>/`
 
-## GPU Verification
+### Dubbing
 
-The pipeline requires NVIDIA GPU with CUDA. To verify GPU is correctly configured:
+- Upload audio/video
+- Prepare job / extract audio
+- ASR mode selector is currently manual/placeholder-oriented
+- Edit target transcript/script
+- Generate dubbed output with **Higgs only**
 
-```bash
-# Check nvidia-smi inside container
-docker exec videodub nvidia-smi
+Do not use Qwen TTS for Vas voice deliverables.
 
-# Quick CUDA check via qwen-dub env (no model download)
-docker exec videodub /app/videodub/scripts/check_gpu.sh
+### Song Dub
 
-# Full model load test (downloads model if needed, ~10GB first time)
-docker exec videodub /app/videodub/scripts/check_gpu.sh --load-model
-```
+Planning/workspace layer for timed song dubbing:
 
-**Note**: GPU checks must run inside the `qwen-dub` conda environment where PyTorch is installed. The `check_gpu.sh` wrapper handles this automatically. Do not use `docker exec videodub python ...` directly as base Python does not have torch.
+- Upload source song/audio
+- Source/target language
+- Lyrics/notes
+- Phrase timing CSV
+- Workflow level: Fast proof / Better musicality / Proper song dub
+- Creates `runs/song-dub/<jobid>/` with source file, `phrase_timing.csv`, `song_dub_plan.md`, metadata
 
-**Important Docker flags:**
-- Must use `--gpus all` or NVIDIA runtime
-- Example: `docker run --gpus all ...`
+Actual stem separation/SVC/mixdown backend is still future work.
 
-The TTS will fail loudly at startup if CUDA is not available, unless `ALLOW_CPU_TTS=1` is set (not recommended, very slow).
+## Vas voice rules
 
-## Troubleshooting
-
-**TTS fails with "CUDA is not available"**: Docker was not started with GPU support. Use `--gpus all` flag or ensure NVIDIA Container Toolkit is installed.
-
-**Out of VRAM**: Reduce `LATENTSYNC_STEPS` (try 12) or use smaller TTS model.
-
-**Slow first run**: Models are downloading. Subsequent runs use cache.
-
-**Translation fails**: Check `DEEPSEEK_API_KEY` is set correctly.
-
-**Face not detected**: LatentSync requires clear face visibility. Use videos with consistent face shots.
-
-## Demo / Benchmark Outputs
-
-See [docs/demo/README.md](docs/demo/README.md) for demo videos and benchmark results.
-
-### Quick Benchmark Summary (RTX A6000)
-
-| Metric | Value |
-|--------|-------|
-| Input | 44s English video (1440x2560) |
-| Output | 44s Chinese dubbed video |
-| Total E2E time | ~15 minutes |
-| TTS generation | ~4 minutes |
-| LatentSync inference | ~9 minutes |
-| Realtime factor | ~20x (15 min for 44s video) |
-
-### Comparison with Other Pipelines
-
-See [docs/benchmark-existing-pipelines.md](docs/benchmark-existing-pipelines.md) for detailed comparison against:
-- **pyvideotrans** - Subtitle-level TTS, most mature community project
-- **video-dubbing-translator** - Sentence-level TTS with XTTS voice cloning
-- **KrillinAI**, **SoniTranslate**, **Linly-Dubbing** - Other notable alternatives
-
-Key differentiators of this pipeline:
-- Single Docker container with all dependencies
-- Qwen3-TTS (2025) for state-of-art Chinese/multilingual voice cloning
-- LatentSync for lip-sync without separate face detection
-- x-vector-only mode prevents source language leakage
-
-## Running Benchmarks
-
-```bash
-# Inside Docker container
-docker exec -it videodub bash
-source /opt/conda/etc/profile.d/conda.sh
-conda activate qwen-dub
-
-# Run benchmark with ASR verification
-python /app/videodub/scripts/run_benchmark.py \
-  --input /path/to/video.mp4 \
-  --target Chinese \
-  --verify \
-  --output-json benchmark.json
-```
-
-## License
-
-- Qwen models: Apache 2.0
-- LatentSync: MIT
-- This wrapper: MIT
+- Use canonical Vas profile/reference only.
+- Current anchor: neutral/no prefix, temperature `0.55`.
+- V8 used `<|emotion:elation|><|prosody:expressive_high|><|prosody:speed_fast|>`, but do not assume that generalizes.
+- Avoid pitch/formant/speed manipulation for Vas voice.

@@ -1,0 +1,47 @@
+html { -webkit-text-size-adjust: 100%; }
+[x-cloak] { display: none !important; }
+.panel { border: 1px solid rgb(231 229 228); border-radius: 1.25rem; background: rgba(255,255,255,.94); box-shadow: 0 18px 45px rgba(15,23,42,.055); }
+.label { display:block; margin-bottom:.35rem; font-size:.78rem; font-weight:700; color:rgb(87 83 78); text-transform:uppercase; letter-spacing:.06em; }
+.input,.textarea { width:100%; border:1px solid rgb(214 211 209); border-radius:.9rem; background:white; padding:.75rem .85rem; font-size:1rem; outline:none; }
+.input:focus,.textarea:focus { border-color:rgb(120 113 108); box-shadow:0 0 0 3px rgba(120,113,108,.12); }
+.textarea { resize:vertical; line-height:1.45; }
+.primary,.secondary { border-radius:1rem; padding:.85rem 1rem; font-weight:800; transition:transform .08s ease, opacity .15s ease; }
+.primary { background:rgb(28 25 23); color:white; }
+.secondary { background:rgb(245 245 244); color:rgb(28 25 23); border:1px solid rgb(214 211 209); }
+.primary:active,.secondary:active { transform:scale(.99); }
+.primary:disabled,.secondary:disabled { opacity:.55; cursor:not-allowed; }
+.codebox { min-height:4rem; overflow:auto; border:1px dashed rgb(214 211 209); border-radius:.8rem; background:rgb(250 250 249); padding:.7rem; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; color:rgb(68 64 60); }
+.logbox { min-height:7rem; max-height:22rem; overflow:auto; border-radius:.9rem; background:rgb(28 25 23); color:rgb(231 229 228); padding:.85rem; font-size:.78rem; line-height:1.45; white-space:pre-wrap; }
+audio { max-width:100%; }
+
+/* Token chips for Higgs v3 tag editor */
+.token-section { }
+.token-section-label { font-size:.78rem; font-weight:700; color:rgb(87 83 78); text-transform:uppercase; letter-spacing:.04em; }
+.token-chips { display:flex; flex-wrap:wrap; gap:.4rem; }
+.token-chip {
+  display:inline-flex; align-items:center; justify-content:center;
+  padding:.4rem .75rem; border-radius:.6rem; font-size:.78rem; font-weight:600;
+  background:rgb(245 245 244); color:rgb(68 64 60); border:1px solid rgb(214 211 209);
+  cursor:pointer; transition:all .12s ease; user-select:none;
+}
+.token-chip:hover { background:rgb(231 229 228); border-color:rgb(168 162 158); }
+.token-chip:active { transform:scale(.97); }
+.token-chip-active { background:rgb(28 25 23) !important; color:white !important; border-color:rgb(28 25 23) !important; }
+.token-chip-clear { background:rgb(254 249 195); color:rgb(133 77 14); border-color:rgb(253 224 71); }
+.token-chip-clear:hover { background:rgb(254 240 138); }
+.token-chip-clear.token-chip-active { background:rgb(234 179 8) !important; color:rgb(66 32 6) !important; border-color:rgb(202 138 4) !important; }
+.token-chip-warning { background:rgb(254 243 199); color:rgb(146 64 14); border-color:rgb(251 191 36); }
+.token-chip-warning:hover { background:rgb(253 230 138); }
+.token-chip-warning.token-chip-active { background:rgb(245 158 11) !important; color:white !important; border-color:rgb(217 119 6) !important; }
+.token-chip-inline { background:rgb(219 234 254); color:rgb(30 64 175); border-color:rgb(147 197 253); }
+.token-chip-inline:hover { background:rgb(191 219 254); }
+.token-chip-sfx { background:rgb(243 232 255); color:rgb(107 33 168); border-color:rgb(216 180 254); }
+.token-chip-sfx:hover { background:rgb(233 213 255); }
+
+@media (max-width: 768px) {
+  .panel { border-radius:1rem; box-shadow:0 10px 28px rgba(15,23,42,.05); }
+  .input,.textarea { font-size:16px; padding:.7rem .75rem; border-radius:.8rem; }
+  .primary,.secondary { min-height:48px; border-radius:.85rem; }
+  .logbox { max-height:18rem; font-size:.72rem; }
+  main { overflow-x:hidden; }
+}

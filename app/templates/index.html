@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{{ app_name }}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <link rel="stylesheet" href="/static/app.css?v={{ app_version }}-profile-clean1" />
+</head>
+<body class="bg-neutral-50 text-neutral-950">
+  <main x-data='voiceStudio({ profiles: {{ profiles | tojson }}, defaultProfileId: {{ default_profile.id | tojson }} })' class="mx-auto max-w-5xl px-3 py-4 sm:px-5 sm:py-8">
+    <header class="mb-4 rounded-3xl border border-neutral-200 bg-white p-4 shadow-sm sm:p-6">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-[0.2em] text-neutral-400">Voice Studio</p>
+          <h1 class="mt-1 text-2xl font-semibold tracking-tight sm:text-4xl">{{ app_name }}</h1>
+          <p class="mt-2 max-w-2xl text-sm text-neutral-600">Choose a voice profile, tune the settings, write the script, then generate clean voice candidates.</p>
+        </div>
+        <div class="rounded-2xl bg-neutral-100 px-3 py-2 text-xs text-neutral-500">
+          v{{ app_version }} · live profile controls
+        </div>
+      </div>
+    </header>
+
+    <nav class="sticky top-0 z-10 mb-4 rounded-2xl border border-neutral-200 bg-white/90 p-1 shadow-sm backdrop-blur">
+      <div class="grid grid-cols-3 gap-1 text-sm font-semibold">
+        <button @click="tab='speech'" :class="tabClass('speech')">Speech</button>
+        <button @click="tab='dub'" :class="tabClass('dub')">Dubbing</button>
+        <button @click="tab='song'" :class="tabClass('song')">Song Dub</button>
+      </div>
+    </nav>
+
+    <section x-show="tab==='speech'" class="grid gap-4 lg:grid-cols-[1.05fr_0.95fr]">
+      <div class="space-y-4">
+        <section class="panel p-4 sm:p-5">
+          <div class="mb-3 flex items-center justify-between gap-3">
+            <div>
+              <label class="label">Voice profile</label>
+              <p class="text-xs text-neutral-500">Profiles set defaults only — you can edit every setting.</p>
+            </div>
+            <button type="button" @click="applySelectedProfile()" class="secondary compact">Apply profile</button>
+          </div>
+          <select x-model="speech.profile_id" @change="previewSelectedProfile()" class="input">
+            <template x-for="p in profiles" :key="p.id">
+              <option :value="p.id" x-text="p.name + (p.experimental ? ' · experimental' : '')"></option>
+            </template>
+          </select>
+          <p class="mt-2 text-sm text-neutral-600" x-text="selectedProfile()?.description || ''"></p>
+
+          <details class="mt-4 rounded-2xl border border-neutral-200 bg-neutral-50 p-3">
+            <summary class="cursor-pointer select-none text-sm font-semibold text-neutral-800">Add profile</summary>
+            <div class="mt-3 space-y-3">
+              <div class="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label class="label">Profile name</label>
+                  <input x-model="newProfile.name" class="input" placeholder="e.g. Mehtaz, Ivan, Narrator 2" />
+                </div>
+                <div>
+                  <label class="label">Short note</label>
+                  <input x-model="newProfile.description" class="input" placeholder="Optional description" />
+                </div>
+              </div>
+              <div>
+                <label class="label">Words spoken in the recording</label>
+                <textarea x-model="newProfile.reference_text" class="textarea min-h-20" placeholder="Type exactly what was said in the recording. This improves voice matching."></textarea>
+              </div>
+              <div class="rounded-2xl border border-neutral-200 bg-white p-3">
+                <div class="flex flex-wrap items-center gap-2">
+                  <button type="button" class="secondary compact" @click="startProfileRecording()" :disabled="newProfile.recording">Record audio</button>
+                  <button type="button" class="secondary compact amber" @click="stopProfileRecording()" :disabled="!newProfile.recording">Stop</button>
+                  <span class="text-xs text-neutral-500" x-text="newProfile.status"></span>
+                </div>
+                <audio x-show="newProfile.audio_url" :src="newProfile.audio_url" controls class="mt-3 w-full"></audio>
+              </div>
+              <button type="button" class="primary w-full" @click="createProfileFromRecording()" :disabled="newProfile.saving || !newProfile.audio_blob" x-text="newProfile.saving ? 'Saving profile…' : 'Save recorded profile'"></button>
+            </div>
+          </details>
+        </section>
+
+        <section class="panel p-4 sm:p-5">
+          <div class="mb-2 flex items-center justify-between">
+            <label class="label">Script</label>
+            <span class="text-xs text-neutral-400" x-text="`${speech.script.length} chars`"></span>
+          </div>
+          <textarea x-ref="scriptTextarea" x-model="speech.script" class="textarea min-h-56" placeholder="Write the final spoken script..."></textarea>
+        </section>
+
+        <section class="panel p-4 sm:p-5">
+          <details>
+            <summary class="cursor-pointer select-none text-sm font-semibold text-neutral-800">Exact model input</summary>
+            <div class="mt-3 rounded-2xl border border-neutral-200 bg-neutral-50 p-3">
+              <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <p class="text-xs text-neutral-500" x-show="!speech.use_final_prompt_override">Auto-generated from settings + script. Edit to override.</p>
+                <p class="text-xs font-semibold text-amber-700" x-show="speech.use_final_prompt_override">Override active — this exact text will be sent.</p>
+                <div class="flex gap-2">
+                  <button @click="resetFinalPromptOverride()" type="button" class="secondary compact">Use generated</button>
+                  <button @click="enableFinalPromptOverride()" type="button" class="secondary compact amber">Use edited</button>
+                </div>
+              </div>
+              <textarea x-model="speech.final_prompt" @input="onFinalPromptEdit()" class="textarea min-h-32 font-mono text-sm" placeholder="Exact model input..."></textarea>
+            </div>
+          </details>
+        </section>
+      </div>
+
+      <aside class="space-y-4">
+        <section class="panel p-4 sm:p-5">
+          <h2 class="text-base font-semibold">Profile settings</h2>
+          <p class="mt-1 text-xs text-neutral-500">Editable for this generation. Profile choice does not lock these.</p>
+
+          <div class="mt-4 grid gap-3 sm:grid-cols-2">
+            <div>
+              <label class="label">Temperature <span x-text="speech.temperature"></span></label>
+              <input x-model.number="speech.temperature" type="range" min="0.45" max="0.95" step="0.05" class="w-full" />
+            </div>
+            <div>
+              <label class="label">Candidates</label>
+              <select x-model.number="speech.candidate_count" class="input"><option :value="1">1</option><option :value="2">2</option><option :value="3">3</option></select>
+            </div>
+            <div>
+              <label class="label">Max tokens</label>
+              <input x-model.number="speech.max_new_tokens" type="number" min="512" max="4096" step="256" class="input" />
+            </div>
+            <div>
+              <label class="label">Emotion</label>
+              <select x-model="speech.emotion" class="input">
+                <option value="none">None</option>
+                {% for t in higgs_tokens.emotions.tokens %}<option value="{{ t.value }}">{{ t.label }}</option>{% endfor %}
+              </select>
+            </div>
+            <div>
+              <label class="label">Style</label>
+              <select x-model="speech.style" class="input">
+                <option value="none">None</option>
+                {% for t in higgs_tokens.styles.tokens %}<option value="{{ t.value }}">{{ t.label }}</option>{% endfor %}
+              </select>
+            </div>
+            <div>
+              <label class="label">Speed</label>
+              <select x-model="speech.prosody_speed" class="input">
+                <option value="none">None</option>
+                {% for t in higgs_tokens.prosody_speed.tokens %}<option value="{{ t.value }}">{{ t.label }}</option>{% endfor %}
+              </select>
+            </div>
+            <div>
+              <label class="label">Expressiveness</label>
+              <select x-model="speech.prosody_expressive" class="input">
+                <option value="none">None</option>
+                {% for t in higgs_tokens.prosody_expressive.tokens %}<option value="{{ t.value }}">{{ t.label }}</option>{% endfor %}
+              </select>
+            </div>
+            <div>
+              <label class="label">Pitch <span class="text-amber-600">discouraged</span></label>
+              <select x-model="speech.prosody_pitch" class="input">
+                <option value="none">None</option>
+                {% for t in higgs_tokens.prosody_pitch.tokens %}<option value="{{ t.value }}">{{ t.label }}</option>{% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <details class="mt-4 rounded-2xl border border-neutral-200 bg-neutral-50 p-3">
+            <summary class="cursor-pointer select-none text-sm font-semibold">Advanced delivery tags</summary>
+            <div class="mt-3 space-y-4">
+              <div>
+                <p class="mb-2 text-xs font-semibold text-neutral-500">Inline pauses</p>
+                <div class="token-chips">
+                  {% for t in higgs_tokens.pauses.tokens %}
+                    <button type="button" class="token-chip token-chip-inline" title="{{ t.description }}" @click="insertPauseToken('{{ t.value }}')">{{ t.label }}</button>
+                  {% endfor %}
+                </div>
+              </div>
+              <div>
+                <p class="mb-2 text-xs font-semibold text-neutral-500">Sound effects</p>
+                <div class="token-chips">
+                  {% for t in higgs_tokens.sfx.tokens %}
+                    <button type="button" class="token-chip token-chip-sfx" title="{{ t.description }} → {{ t.onomatopoeia }}" @click="insertSfxToken('{{ t.value }}', '{{ t.onomatopoeia }}')">{{ t.label }} ({{ t.onomatopoeia }})</button>
+                  {% endfor %}
+                </div>
+              </div>
+              <div>
+                <label class="label">Freeform tokens</label>
+                <input x-model="speech.freeform_tokens" class="input font-mono text-sm" placeholder="<|category:value|>" />
+              </div>
+            </div>
+          </details>
+
+          <div class="mt-4 rounded-2xl bg-neutral-100 p-3 text-xs text-neutral-600">
+            <div class="font-semibold text-neutral-700">Generated prefix</div>
+            <code class="mt-1 block break-all" x-text="prefix() || '(none)'"></code>
+          </div>
+
+          <button @click="generateSpeech()" :disabled="speech.loading" class="primary mt-4 w-full" x-text="speech.loading ? 'Generating…' : 'Generate voice'"></button>
+        </section>
+
+        <section class="panel p-4 sm:p-5">
+          <div class="mb-3 flex items-center justify-between">
+            <h2 class="text-base font-semibold">Results</h2>
+            <span class="text-xs text-neutral-400" x-text="speech.results.length ? `${speech.results.length} ready` : 'No output yet'"></span>
+          </div>
+          <div class="space-y-3" x-show="speech.results.length">
+            <template x-for="r in speech.results" :key="r.candidate_id">
+              <div class="rounded-2xl border border-neutral-200 bg-white p-3">
+                <div class="mb-2 flex items-center justify-between">
+                  <div class="font-semibold" x-text="`Candidate ${r.candidate_id}`"></div>
+                  <span class="rounded-full px-2 py-0.5 text-xs" :class="r.success ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'" x-text="r.success ? 'Ready' : 'Failed'"></span>
+                </div>
+                <audio x-show="r.mp3_url || r.wav_url" :src="r.mp3_url || r.wav_url" controls class="w-full"></audio>
+                <p x-show="r.error" class="mt-2 text-sm text-red-600" x-text="r.error"></p>
+                <details class="mt-2 text-xs text-neutral-500">
+                  <summary class="cursor-pointer">Debug</summary>
+                  <pre class="logbox mt-2" x-text="JSON.stringify(r, null, 2)"></pre>
+                </details>
+              </div>
+            </template>
+          </div>
+          <div class="rounded-2xl border border-dashed border-neutral-200 p-6 text-center text-sm text-neutral-400" x-show="!speech.results.length && !speech.loading">Generated audio will appear here.</div>
+          <pre class="logbox mt-3" x-show="speech.log" x-text="speech.log"></pre>
+        </section>
+      </aside>
+    </section>
+
+    <section x-show="tab==='dub'" class="panel p-4 sm:p-5">
+      <h2 class="text-lg font-semibold">Dubbing</h2>
+      <p class="mt-1 text-sm text-neutral-600">Prepare media, edit the final script, then generate with the selected voice settings.</p>
+      <div class="mt-4 grid gap-3 sm:grid-cols-3">
+        <div><label class="label">Media file</label><input x-ref="dubFile" type="file" class="input" /></div>
+        <div><label class="label">Source</label><select x-model="dub.source_language" class="input"><option>Auto</option><template x-for="l in languages"><option x-text="l"></option></template></select></div>
+        <div><label class="label">Target</label><select x-model="dub.target_language" class="input"><template x-for="l in languages"><option x-text="l"></option></template></select></div>
+      </div>
+      <button @click="prepareDub()" :disabled="dub.loading" class="secondary mt-4 w-full">Prepare dub job</button>
+      <label class="label mt-4">Final spoken script</label>
+      <textarea x-model="dub.target_script" class="textarea min-h-40" placeholder="Paste/edit the final spoken script here..."></textarea>
+      <button @click="generateDub()" :disabled="dub.loading || !dub.job_id" class="primary mt-4 w-full">Generate dub</button>
+      <p class="mt-3 text-sm text-neutral-600" x-text="dub.status"></p>
+      <audio x-show="dub.audio_url" :src="dub.audio_url" controls class="mt-3 w-full"></audio>
+      <details class="mt-3"><summary class="cursor-pointer text-sm text-neutral-500">Debug</summary><pre class="logbox mt-2" x-text="dub.log"></pre></details>
+    </section>
+
+    <section x-show="tab==='song'" class="panel p-4 sm:p-5">
+      <h2 class="text-lg font-semibold">Song Dub</h2>
+      <p class="mt-1 text-sm text-neutral-600">Create a timed workspace for song translation/dubbing work.</p>
+      <div class="mt-4 grid gap-3 sm:grid-cols-4">
+        <div><label class="label">Song/audio</label><input x-ref="songFile" type="file" class="input" /></div>
+        <div><label class="label">Source</label><select x-model="song.source_language" class="input"><option>Auto</option><template x-for="l in languages"><option x-text="l"></option></template></select></div>
+        <div><label class="label">Target</label><select x-model="song.target_language" class="input"><template x-for="l in languages"><option x-text="l"></option></template></select></div>
+        <div><label class="label">Level</label><select x-model="song.workflow_level" class="input"><option>Fast proof</option><option>Better musicality</option><option>Proper song dub</option></select></div>
+      </div>
+      <label class="label mt-4">Lyrics / notes</label><textarea x-model="song.lyrics_notes" class="textarea min-h-28"></textarea>
+      <details class="mt-4"><summary class="cursor-pointer text-sm font-semibold">Phrase timing CSV</summary><textarea x-model="song.phrase_timing_csv" class="textarea mt-2 min-h-40 font-mono text-xs"></textarea></details>
+      <button @click="createSongDub()" :disabled="song.loading" class="primary mt-4 w-full">Create song dub workspace</button>
+      <p class="mt-3 text-sm text-neutral-600" x-text="song.status"></p>
+      <details class="mt-3" x-show="song.plan"><summary class="cursor-pointer text-sm text-neutral-500">Plan</summary><pre class="logbox mt-2" x-text="song.plan"></pre></details>
+    </section>
+  </main>
+  <script src="/static/app.js?v={{ app_version }}-profile-clean1"></script>
+</body>
+</html>
